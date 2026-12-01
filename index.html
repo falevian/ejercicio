@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Reloj de circuito de fuerza</title>
+<link rel="icon" type="image/png" href="logo.png">
+<link rel="apple-touch-icon" href="logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800;900&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -131,6 +133,16 @@ input[type=range]{width:100%;accent-color:var(--brand);height:32px}
 #done img{width:120px;height:120px}
 
 @media (prefers-reduced-motion:reduce){#clock.tick{animation:none}#run{transition:none}}
+@media (max-height:520px) and (orientation:landscape){
+  #run{padding:8px 16px 10px;gap:8px}
+  #strip i{height:26px;font-size:17px}
+  .r-mid{display:grid;grid-template-columns:1fr auto;align-content:center;align-items:center;column-gap:5vw;text-align:left;justify-items:start}
+  #phase{font-size:10vh;grid-column:1}
+  #stName{font-size:7vh;grid-column:1}
+  #after{font-size:5vh;grid-column:1}
+  #clock,#clock.long{grid-column:2;grid-row:1 / span 3;font-size:min(30vw,44vh);margin:0}
+  .ctl button{min-height:46px}
+}
 @media (max-width:380px){h1{font-size:38px}.grid2{gap:8px}}
 </style>
 </head>

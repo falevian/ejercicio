@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reloj de circuito de fuerza</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800;900&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Marcador de gimnasio: pizarra oscura para configurar, pantalla entera de color por fase para entrenar */
+  --ink:#141920;
+  --panel:#1d242e;
+  --line:#313b49;
+  --paper:#f3eee3;
+  --mute:#94a0b0;
+  --work:#d63c22;
+  --rest:#0d7780;
+  --prep:#b97d0c;
+  --display:"Big Shoulders Display","Arial Narrow","Roboto Condensed",Impact,sans-serif;
+  --body:"Barlow","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--ink);color:var(--paper);font-family:var(--body);font-size:16px;line-height:1.4;-webkit-text-size-adjust:100%}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--paper);outline-offset:2px}
+[hidden]{display:none!important}
+
+/* ---------- Configuración ---------- */
+#setup{max-width:640px;margin:0 auto;padding:20px 16px 120px;display:flex;flex-direction:column;gap:22px}
+.head{display:flex;flex-direction:column;gap:6px}
+h1{font-family:var(--display);font-weight:900;font-size:44px;line-height:.95;margin:0;text-transform:uppercase;letter-spacing:.01em;text-wrap:balance}
+h1 em{font-style:normal;color:var(--work)}
+.sum{color:var(--mute);font-size:15px;font-variant-numeric:tabular-nums}
+.sum b{color:var(--paper);font-weight:600}
+h2{font-family:var(--display);font-weight:800;font-size:22px;letter-spacing:.06em;text-transform:uppercase;margin:0 0 10px;display:flex;align-items:center;gap:10px}
+h2::after{content:"";flex:1;height:2px;background:var(--line)}
+.panel{background:var(--panel);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:14px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.field{display:flex;flex-direction:column;gap:5px;min-width:0}
+.field>span{font-size:13px;color:var(--mute);line-height:1.2}
+.stepper{display:grid;grid-template-columns:44px 1fr 44px;height:44px;border:2px solid var(--line);border-radius:8px;overflow:hidden;background:var(--ink)}
+.stepper button{border:0;background:var(--line);font-size:22px;font-weight:600;line-height:1}
+.stepper button:active{background:var(--mute);color:var(--ink)}
+.stepper input{border:0;background:transparent;text-align:center;font-family:var(--display);font-weight:800;font-size:24px;width:100%;min-width:0;font-variant-numeric:tabular-nums;-moz-appearance:textfield}
+.stepper input::-webkit-outer-spin-button,.stepper input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.btn{border:2px solid var(--line);background:transparent;border-radius:8px;min-height:44px;padding:8px 14px;font-weight:600}
+.btn:active{background:var(--line)}
+.hint{font-size:13px;color:var(--mute);margin:0}
+
+#list{display:flex;flex-direction:column;gap:10px;list-style:none;margin:0;padding:0}
+.st{background:var(--panel);border-radius:10px;border-left:6px solid var(--work);padding:12px 12px 12px 10px;display:flex;flex-direction:column;gap:10px}
+.st-top{display:flex;align-items:center;gap:8px}
+.st-n{font-family:var(--display);font-weight:900;font-size:30px;width:30px;text-align:center;line-height:1;flex:none}
+.st-name{flex:1;min-width:0;height:44px;border:2px solid var(--line);border-radius:8px;background:var(--ink);padding:0 10px;font-weight:500}
+.st-name::placeholder{color:var(--mute)}
+.icon{flex:none;width:40px;height:44px;border:2px solid var(--line);border-radius:8px;background:transparent;font-size:17px;line-height:1}
+.icon:disabled{opacity:.3}
+.icon:active:not(:disabled){background:var(--line)}
+.noRest{font-size:13px;color:var(--mute);align-self:end;padding-bottom:4px}
+.toggle{display:flex;align-items:center;gap:10px;min-height:44px}
+.toggle input{width:22px;height:22px;accent-color:var(--work)}
+input[type=range]{width:100%;accent-color:var(--work);height:32px}
+
+.startbar{position:fixed;left:0;right:0;bottom:0;padding:12px 16px 16px;background:linear-gradient(to top,var(--ink) 70%,transparent)}
+.startbar div{max-width:608px;margin:0 auto}
+#start{width:100%;border:0;border-radius:10px;background:var(--work);color:#fff;font-family:var(--display);font-weight:900;font-size:30px;letter-spacing:.06em;text-transform:uppercase;min-height:64px}
+#start:active{filter:brightness(.85)}
+
+/* ---------- Entrenamiento ---------- */
+#run{height:100%;display:flex;flex-direction:column;padding:14px 16px 16px;gap:10px;background:var(--bg);transition:background .25s;overflow:hidden}
+#run[data-phase=work]{--bg:var(--work)}
+#run[data-phase=rest]{--bg:var(--rest)}
+#run[data-phase=prep]{--bg:var(--prep)}
+#run.paused{--bg:#3a424e}
+.r-top{display:flex;justify-content:space-between;align-items:baseline;font-family:var(--display);font-weight:800;font-size:22px;letter-spacing:.05em;text-transform:uppercase;font-variant-numeric:tabular-nums}
+#strip{display:flex;gap:6px}
+#strip i{flex:1;height:34px;border-radius:5px;border:3px solid rgba(255,255,255,.55);display:grid;place-items:center;font-style:normal;font-family:var(--display);font-weight:900;font-size:20px;color:rgba(255,255,255,.75);min-width:0}
+#strip i.done{background:rgba(0,0,0,.28);border-color:transparent;color:rgba(255,255,255,.45)}
+#strip i.cur{background:#fff;border-color:#fff;color:var(--bg)}
+#strip i.next{border-style:dashed;border-color:#fff;color:#fff}
+.r-mid{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:2px}
+#phase{font-family:var(--display);font-weight:900;font-size:clamp(34px,11vw,72px);letter-spacing:.08em;text-transform:uppercase;line-height:1}
+#stName{font-size:clamp(20px,6vw,34px);font-weight:600;line-height:1.15;text-wrap:balance;overflow-wrap:anywhere;max-width:100%}
+#clock{font-family:var(--display);font-weight:900;line-height:.82;display:flex;justify-content:center;font-size:min(62vw,46vh);margin:.04em 0 .02em;color:#fff}
+#clock.long{font-size:min(40vw,40vh)}
+#clock span{display:inline-block;width:.5em;text-align:center}
+#clock span.c{width:.22em}
+#clock.tick{animation:tick .28s ease-out}
+@keyframes tick{0%{transform:scale(1.09)}100%{transform:scale(1)}}
+#run.warn #clock{text-shadow:0 0 0 #fff,0 .03em 0 rgba(0,0,0,.35)}
+#run.warn .bar b{background:#fff}
+#after{font-size:clamp(15px,4.4vw,22px);font-weight:500;opacity:.92;overflow-wrap:anywhere}
+.bar{height:14px;border-radius:7px;background:rgba(0,0,0,.28);overflow:hidden}
+.bar b{display:block;height:100%;width:100%;background:rgba(255,255,255,.8);transform-origin:left}
+.r-foot{display:flex;justify-content:space-between;font-size:14px;font-variant-numeric:tabular-nums;opacity:.9}
+.ctl{display:grid;grid-template-columns:1fr 1.6fr 1fr;gap:10px}
+.ctl button{min-height:62px;border-radius:10px;border:3px solid rgba(255,255,255,.7);background:rgba(0,0,0,.18);color:#fff;font-family:var(--display);font-weight:800;font-size:20px;letter-spacing:.05em;text-transform:uppercase}
+.ctl button:active{background:rgba(0,0,0,.4)}
+.ctl #pause{background:#fff;color:var(--bg);border-color:#fff;font-size:26px}
+#quit{border:0;background:transparent;font-family:var(--display);font-weight:800;font-size:22px;letter-spacing:.05em;text-transform:uppercase;text-decoration:underline;text-underline-offset:4px;padding:4px 0;min-height:36px}
+
+/* ---------- Final ---------- */
+#done{height:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:16px;padding:24px 16px;text-align:center}
+#done h1{font-size:64px}
+#done p{margin:0;color:var(--mute);font-size:18px}
+#done .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:12px}
+#done .btn.go{background:var(--work);border-color:var(--work);color:#fff}
+
+@media (prefers-reduced-motion:reduce){#clock.tick{animation:none}#run{transition:none}}
+@media (max-width:380px){h1{font-size:38px}.grid2{gap:8px}}
+</style>
+</head>
+<body>
+
+<main id="setup">
+  <div class="head">
+    <h1>Reloj de <em>circuito</em></h1>
+    <div class="sum" id="sum"></div>
+  </div>
+
+  <section>
+    <h2>Ajuste rápido</h2>
+    <div class="panel">
+      <div class="grid2">
+        <label class="field"><span>Número de estaciones</span><div class="stepper"><button type="button" data-d="-1" aria-label="Menos">−</button><input id="qN" type="number" inputmode="numeric" min="1" max="20" step="1"><button type="button" data-d="1" aria-label="Más">+</button></div></label>
+        <label class="field"><span>Vueltas al circuito</span><div class="stepper"><button type="button" data-d="-1" aria-label="Menos">−</button><input id="rounds" data-k="rounds" type="number" inputmode="numeric" min="1" max="50" step="1"><button type="button" data-d="1" aria-label="Más">+</button></div></label>
+        <label class="field"><span>Trabajo por estación (s)</span><div class="stepper"><button type="button" data-d="-1" aria-label="Menos">−</button><input id="qW" type="number" inputmode="numeric" min="5" max="3600" step="5"><button type="button" data-d="1" aria-label="Más">+</button></div></label>
+        <label class="field"><span>Descanso entre estaciones (s)</span><div class="stepper"><button type="button" data-d="-1" aria-label="Menos">−</button><input id="qR" type="number" inputmode="numeric" min="0" max="3600" step="5"><button type="button" data-d="1" aria-label="Más">+</button></div></label>
+      </div>
+      <button type="button" class="btn" id="apply">Aplicar a todas las estaciones</button>
+      <p class="hint">Con descanso 0 se pasa de una estación a la siguiente sin parar. Abajo puedes retocar cada estación por separado.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>Estaciones</h2>
+    <ol id="list"></ol>
+    <button type="button" class="btn" id="add" style="margin-top:10px;width:100%">Añadir estación</button>
+  </section>
+
+  <section>
+    <h2>Entre vueltas y arranque</h2>
+    <div class="panel">
+      <div class="grid2">
+        <label class="field"><span>Descanso entre vueltas (s)</span><div class="stepper"><button type="button" data-d="-1" aria-label="Menos">−</button><input id="roundRest" data-k="roundRest" type="number" inputmode="numeric" min="0" max="3600" step="5"><button type="button" data-d="1" aria-label="Más">+</button></div></label>
+        <label class="field"><span>Cuenta atrás inicial (s)</span><div class="stepper"><button type="button" data-d="-1" aria-label="Menos">−</button><input id="prep" data-k="prep" type="number" inputmode="numeric" min="0" max="600" step="5"><button type="button" data-d="1" aria-label="Más">+</button></div></label>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Avisos sonoros</h2>
+    <div class="panel">
+      <div class="grid2">
+        <label class="field"><span>Aviso antes de acabar la estación (s)</span><div class="stepper"><button type="button" data-d="-1" aria-label="Menos">−</button><input id="warnWork" data-k="warnWork" type="number" inputmode="numeric" min="0" max="60" step="1"><button type="button" data-d="1" aria-label="Más">+</button></div></label>
+        <label class="field"><span>Aviso antes de acabar el descanso (s)</span><div class="stepper"><button type="button" data-d="-1" aria-label="Menos">−</button><input id="warnRest" data-k="warnRest" type="number" inputmode="numeric" min="0" max="60" step="1"><button type="button" data-d="1" aria-label="Más">+</button></div></label>
+      </div>
+      <label class="field"><span>Volumen</span><input id="vol" type="range" min="0" max="100" step="5"></label>
+      <label class="toggle"><input id="vib" type="checkbox"><span>Vibrar en cada cambio, si el teléfono lo permite</span></label>
+      <button type="button" class="btn" id="test">Probar los sonidos</button>
+      <p class="hint">Durante el aviso suena un pitido por segundo, más agudo en los tres últimos. El final de la estación suena con tres tonos descendentes y el comienzo de la siguiente con un tono largo y agudo.</p>
+    </div>
+  </section>
+
+  <div class="startbar"><div><button type="button" id="start">Empezar</button></div></div>
+</main>
+
+<section id="run" hidden data-phase="prep" aria-live="off">
+  <div class="r-top"><span id="roundLbl"></span><button type="button" id="quit">Salir</button></div>
+  <div id="strip"></div>
+  <div class="r-mid">
+    <div id="phase"></div>
+    <div id="stName"></div>
+    <div id="clock" role="timer"></div>
+    <div id="after"></div>
+  </div>
+  <div class="bar"><b id="barFill"></b></div>
+  <div class="r-foot"><span id="stepLbl"></span><span id="leftLbl"></span></div>
+  <div class="ctl">
+    <button type="button" id="prev">Anterior</button>
+    <button type="button" id="pause">Pausa</button>
+    <button type="button" id="next">Siguiente</button>
+  </div>
+</section>
+
+<section id="done" hidden>
+  <h1>Circuito <em>terminado</em></h1>
+  <p id="doneTxt"></p>
+  <div class="row">
+    <button type="button" class="btn go" id="again">Repetir</button>
+    <button type="button" class="btn" id="back">Cambiar ajustes</button>
+  </div>
+</section>
+
+<script>
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id)};
+var KEY="circuito-fuerza-v1";
+
+/* ---------- Estado ---------- */
+var S={
+  stations:[],rounds:3,roundRest:60,prep:10,warnWork:10,warnRest:5,vol:80,vib:true,qW:45,qR:15
+};
+function mk(w,r){return {name:"",work:w,rest:r}}
+for(var i=0;i<5;i++)S.stations.push(mk(45,15));
+try{
+  var saved=JSON.parse(localStorage.getItem(KEY)||"null");
+  if(saved&&Array.isArray(saved.stations)&&saved.stations.length){for(var k in S)if(k in saved)S[k]=saved[k]}
+}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+
+function clampNum(v,min,max,def){v=parseInt(v,10);if(isNaN(v))v=def;return Math.min(max,Math.max(min,v))}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function stName(i){var n=(S.stations[i].name||"").trim();return n||("Estación "+(i+1))}
+function mmss(s){s=Math.max(0,Math.round(s));var m=Math.floor(s/60),r=s%60;return m+":"+(r<10?"0":"")+r}
+function dur(s){return s<60?s+" s":mmss(s)}
+
+/* ---------- Línea de tiempo ---------- */
+function build(){
+  var P=[],N=S.stations.length,R=S.rounds;
+  if(S.prep>0)P.push({type:"prep",dur:S.prep,round:0,st:-1,next:0});
+  for(var r=0;r<R;r++)for(var s=0;s<N;s++){
+    P.push({type:"work",dur:S.stations[s].work,round:r,st:s});
+    var last=s===N-1;
+    if(last&&r===R-1)break;
+    var d=last?S.roundRest:S.stations[s].rest;
+    if(d>0)P.push({type:"rest",dur:d,round:last?r+1:r,st:s,next:last?0:s+1,lap:last});
+  }
+  return P;
+}
+function total(P){var t=0;for(var i=0;i<P.length;i++)t+=P[i].dur;return t}
+
+/* ---------- Pantalla de ajustes ---------- */
+function stepperHTML(attrs,val,min,max,step){
+  return '<div class="stepper"><button type="button" data-d="-1" aria-label="Menos">−</button><input '+attrs+' type="number" inputmode="numeric" min="'+min+'" max="'+max+'" step="'+step+'" value="'+val+'"><button type="button" data-d="1" aria-label="Más">+</button></div>';
+}
+function renderList(){
+  var N=S.stations.length,h="";
+  for(var i=0;i<N;i++){
+    var st=S.stations[i],last=i===N-1;
+    h+='<li class="st"><div class="st-top"><span class="st-n">'+(i+1)+'</span>'+
+      '<input class="st-name" id="name'+i+'" data-i="'+i+'" data-f="name" type="text" maxlength="40" autocomplete="off" placeholder="Nombre del ejercicio" aria-label="Nombre de la estación '+(i+1)+'" value="'+esc(st.name)+'">'+
+      '<button type="button" class="icon" data-act="up" data-i="'+i+'" aria-label="Subir"'+(i===0?" disabled":"")+'>↑</button>'+
+      '<button type="button" class="icon" data-act="down" data-i="'+i+'" aria-label="Bajar"'+(last?" disabled":"")+'>↓</button>'+
+      '<button type="button" class="icon" data-act="del" data-i="'+i+'" aria-label="Quitar estación"'+(N===1?" disabled":"")+'>✕</button></div>'+
+      '<div class="grid2"><label class="field"><span>Trabajo (s)</span>'+stepperHTML('id="work'+i+'" data-i="'+i+'" data-f="work"',st.work,5,3600,5)+'</label>'+
+      (last?'<span class="noRest">Después de la última estación se aplica el descanso entre vueltas.</span>'
+           :'<label class="field"><span>Descanso después (s)</span>'+stepperHTML('id="rest'+i+'" data-i="'+i+'" data-f="rest"',st.rest,0,3600,5)+'</label>')+
+      '</div></li>';
+  }
+  $("list").innerHTML=h;
+  $("qN").value=N;
+}
+function renderSum(){
+  var P=build(),N=S.stations.length;
+  $("sum").innerHTML="<b>"+N+"</b> "+(N===1?"estación":"estaciones")+" por <b>"+S.rounds+"</b> "+(S.rounds===1?"vuelta":"vueltas")+", <b>"+mmss(total(P))+"</b> en total";
+}
+function fillGlobals(){
+  ["rounds","roundRest","prep","warnWork","warnRest"].forEach(function(k){$(k).value=S[k]});
+  $("qW").value=S.qW;$("qR").value=S.qR;$("vol").value=S.vol;$("vib").checked=!!S.vib;
+}
+function readInput(el){
+  var min=+el.min,max=+el.max,v=clampNum(el.value,min,max,min);
+  if(el.dataset.k){S[el.dataset.k]=v}
+  else if(el.dataset.f==="work"||el.dataset.f==="rest"){S.stations[+el.dataset.i][el.dataset.f]=v}
+  else if(el.id==="qW"){S.qW=v}else if(el.id==="qR"){S.qR=v}
+  return v;
+}
+$("setup").addEventListener("click",function(e){
+  var b=e.target.closest("button");if(!b)return;
+  if(b.dataset.d){
+    var inp=b.parentNode.querySelector("input"),step=+inp.step||1;
+    var v=clampNum(inp.value,+inp.min,+inp.max,+inp.min)+(+b.dataset.d)*step;
+    if(step>1)v=Math.round(v/step)*step;
+    inp.value=Math.min(+inp.max,Math.max(+inp.min,v));
+    readInput(inp);save();renderSum();return;
+  }
+  var a=b.dataset.act,i=+b.dataset.i;
+  if(a==="del"&&S.stations.length>1){S.stations.splice(i,1)}
+  else if(a==="up"&&i>0){var t=S.stations[i];S.stations[i]=S.stations[i-1];S.stations[i-1]=t}
+  else if(a==="down"&&i<S.stations.length-1){var u=S.stations[i];S.stations[i]=S.stations[i+1];S.stations[i+1]=u}
+  else return;
+  save();renderList();renderSum();
+});
+$("setup").addEventListener("input",function(e){
+  var el=e.target;
+  if(el.dataset.f==="name"){S.stations[+el.dataset.i].name=el.value;save();return}
+  if(el.id==="vol"){S.vol=+el.value;save();return}
+  if(el.id==="vib"){S.vib=el.checked;save();return}
+  if(el.type==="number"&&el.id!=="qN"){readInput(el);save();renderSum()}
+});
+$("setup").addEventListener("change",function(e){
+  var el=e.target;
+  if(el.type==="number"){el.value=el.id==="qN"?clampNum(el.value,1,20,S.stations.length):readInput(el);save();renderSum()}
+});
+$("apply").addEventListener("click",function(){
+  var n=clampNum($("qN").value,1,20,S.stations.length);
+  while(S.stations.length<n)S.stations.push(mk(S.qW,S.qR));
+  S.stations.length=n;
+  S.stations.forEach(function(s){s.work=S.qW;s.rest=S.qR});
+  save();renderList();renderSum();
+});
+$("add").addEventListener("click",function(){
+  if(S.stations.length>=20)return;
+  var l=S.stations[S.stations.length-1];
+  S.stations.push(mk(l.work,l.rest||S.qR));save();renderList();renderSum();
+});
+
+/* ---------- Sonido ---------- */
+var ctx=null;
+function audioOn(){
+  try{
+    if(!ctx){var AC=window.AudioContext||window.webkitAudioContext;if(AC)ctx=new AC()}
+    if(ctx&&ctx.state!=="running")ctx.resume();
+    if(navigator.audioSession)navigator.audioSession.type="playback";
+  }catch(e){}
+}
+function tone(f,d,at,type){
+  if(!ctx||S.vol<=0)return;
+  try{
+    if(ctx.state!=="running")ctx.resume();
+    var t=ctx.currentTime+(at||0)+0.02,o=ctx.createOscillator(),g=ctx.createGain(),v=S.vol/100*0.45;
+    o.type=type||"square";o.frequency.value=f;
+    g.gain.setValueAtTime(0.0001,t);
+    g.gain.exponentialRampToValueAtTime(v,t+0.012);
+    g.gain.setValueAtTime(v,t+Math.max(0.02,d-0.04));
+    g.gain.exponentialRampToValueAtTime(0.0001,t+d);
+    o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+d+0.05);
+  }catch(e){}
+}
+function vib(p){if(S.vib&&navigator.vibrate){try{navigator.vibrate(p)}catch(e){}}}
+var snd={
+  warn:function(sec){if(sec<=3)tone(1245,0.16);else tone(880,0.11)},
+  restWarn:function(sec){if(sec<=3)tone(784,0.16,0,"triangle");else tone(587,0.11,0,"triangle")},
+  endWork:function(){tone(660,0.22);tone(494,0.22,0.24);tone(330,0.5,0.48);vib([200,80,200])},
+  go:function(){tone(1568,0.9);tone(784,0.9,0,"triangle");vib(600)},
+  finish:function(){[523,659,784,1047].forEach(function(f,i){tone(f,i===3?0.8:0.2,i*0.2)});vib([200,100,200,100,600])}
+};
+$("test").addEventListener("click",function(){
+  audioOn();
+  tone(880,0.11,0);tone(880,0.11,1);tone(1245,0.16,2);tone(1245,0.16,3);
+  setTimeout(snd.endWork,4000);
+  setTimeout(function(){snd.restWarn(3)},6000);
+  setTimeout(function(){snd.restWarn(2)},7000);
+  setTimeout(snd.go,8000);
+});
+
+/* ---------- Motor ---------- */
+var P=[],idx=0,endAt=0,paused=false,remain=0,lastSec=null,timer=null,lock=null,startedAt=0;
+function wake(){
+  try{if(navigator.wakeLock&&navigator.wakeLock.request){navigator.wakeLock.request("screen").then(function(l){lock=l}).catch(function(){})}}catch(e){}
+}
+function unwake(){try{if(lock){lock.release();lock=null}}catch(e){}}
+document.addEventListener("visibilitychange",function(){if(!document.hidden&&timer)wake()});
+
+function show(id){["setup","run","done"].forEach(function(s){$(s).hidden=s!==id});window.scrollTo(0,0)}
+
+function clockHTML(sec,long){
+  var txt=long?mmss(sec):String(sec),h="";
+  for(var i=0;i<txt.length;i++)h+=txt[i]===":"?'<span class="c">:</span>':"<span>"+txt[i]+"</span>";
+  return h;
+}
+function renderPhase(){
+  var p=P[idx],N=S.stations.length,run=$("run");
+  run.dataset.phase=p.type;run.classList.remove("warn");
+  $("roundLbl").textContent="Vuelta "+(p.round+1)+" de "+S.rounds;
+  var cur=p.type==="work"?p.st:-1,nxt=p.type==="work"?-1:p.next,doneUpTo=p.type==="work"?p.st:(p.type==="rest"&&!p.lap?p.st+1:0),h="";
+  for(var i=0;i<N;i++)h+='<i class="'+(i===cur?"cur":i===nxt?"next":i<doneUpTo?"done":"")+'">'+(i+1)+"</i>";
+  $("strip").innerHTML=h;
+  var after="";
+  if(p.type==="work"){
+    $("phase").textContent="Trabajo";
+    $("stName").textContent=stName(p.st);
+    var q=P[idx+1];
+    if(!q)after="Última estación del circuito";
+    else if(q.type==="rest")after="Después, "+(q.lap?"descanso entre vueltas":"descanso")+" de "+dur(q.dur);
+    else after="Después, sin descanso, "+stName(q.st);
+  }else{
+    $("phase").textContent=p.type==="prep"?"Prepárate":(p.lap?"Descanso entre vueltas":"Descanso");
+    $("stName").textContent="Siguiente: "+stName(p.next);
+    after="Trabajo de "+dur(S.stations[p.next].work);
+  }
+  $("after").textContent=after;
+  $("stepLbl").textContent="Fase "+(idx+1)+" de "+P.length;
+}
+function renderClock(sec){
+  var p=P[idx],long=p.dur>=60,c=$("clock");
+  c.className=long?"long":"";
+  c.innerHTML=clockHTML(sec,long);
+  var left=sec;for(var i=idx+1;i<P.length;i++)left+=P[i].dur;
+  $("leftLbl").textContent="Quedan "+mmss(left);
+}
+function enter(i,at,silent){
+  idx=i;var p=P[i];endAt=at+p.dur*1000;lastSec=null;
+  if(!silent){if(p.type==="work")snd.go();else if(p.type==="rest")snd.endWork();else tone(587,0.3,0,"triangle")}
+  renderPhase();tick();
+}
+function tick(){
+  if(paused)return;
+  var now=Date.now(),rem=endAt-now,p=P[idx];
+  if(rem<=0){
+    if(idx+1>=P.length){finish();return}
+    enter(idx+1,(now-endAt>1500)?now:endAt);return;
+  }
+  var sec=Math.ceil(rem/1000);
+  $("barFill").style.transform="scaleX("+Math.min(1,rem/(p.dur*1000))+")";
+  if(sec!==lastSec){
+    lastSec=sec;renderClock(sec);
+    var w=p.type==="work"?S.warnWork:S.warnRest,inWarn=sec<=w;
+    $("run").classList.toggle("warn",inWarn);
+    if(inWarn&&sec<p.dur){
+      if(p.type==="work")snd.warn(sec);else snd.restWarn(sec);
+      var c=$("clock");c.classList.remove("tick");void c.offsetWidth;c.classList.add("tick");
+    }
+  }
+}
+function begin(){
+  audioOn();
+  P=build();if(!P.length)return;
+  paused=false;$("run").classList.remove("paused");$("pause").textContent="Pausa";
+  show("run");wake();startedAt=Date.now();
+  clearInterval(timer);timer=setInterval(tick,100);
+  enter(0,Date.now());
+}
+function stop(){clearInterval(timer);timer=null;unwake()}
+function finish(){
+  stop();snd.finish();
+  var N=S.stations.length;
+  $("doneTxt").textContent=S.rounds+(S.rounds===1?" vuelta":" vueltas")+" de "+N+(N===1?" estación":" estaciones")+" en "+mmss((Date.now()-startedAt)/1000)+".";
+  show("done");
+}
+function togglePause(){
+  if(!timer)return;
+  if(!paused){paused=true;remain=endAt-Date.now();$("pause").textContent="Seguir"}
+  else{paused=false;audioOn();endAt=Date.now()+remain;$("pause").textContent="Pausa";lastSec=null}
+  $("run").classList.toggle("paused",paused);
+}
+function jump(d){
+  if(!timer)return;
+  var n=idx+d;
+  if(n<0)n=0;
+  if(n>=P.length){finish();return}
+  if(paused){idx=n;remain=P[n].dur*1000;renderPhase();renderClock(P[n].dur);$("barFill").style.transform="scaleX(1)";$("run").classList.add("paused")}
+  else enter(n,Date.now());
+}
+$("start").addEventListener("click",begin);
+$("again").addEventListener("click",begin);
+$("back").addEventListener("click",function(){show("setup")});
+$("pause").addEventListener("click",togglePause);
+$("prev").addEventListener("click",function(){jump(-1)});
+$("next").addEventListener("click",function(){jump(1)});
+$("quit").addEventListener("click",function(){stop();paused=false;show("setup")});
+document.addEventListener("keydown",function(e){
+  if($("run").hidden)return;
+  if(e.key===" "){e.preventDefault();togglePause()}
+  else if(e.key==="ArrowRight")jump(1);
+  else if(e.key==="ArrowLeft")jump(-1);
+});
+
+fillGlobals();renderList();renderSum();
+})();
+</script>
+</body>
+</html>
